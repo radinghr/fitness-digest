@@ -1,0 +1,149 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fitness-digest"
+version = "0.1.0"
+description = "Scheduled service that fetches recent fitness articles from curated RSS sources, summarizes them with the Anthropic API, and delivers the digest to a Telegram channel. Designed for serverless execution on GitHub Actions with Neon Postgres for state."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+    { name = "Radin" },
+]
+keywords = ["fitness", "rss", "digest", "telegram", "anthropic", "claude", "summarization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+    "Topic :: Communications :: Chat",
+]
+
+dependencies = [
+    "anthropic>=0.40.0",
+    "feedparser>=6.0.11",
+    "trafilatura>=1.12.0",
+    "httpx>=0.27.0",
+    "tenacity>=9.0.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "psycopg[binary]>=3.2.0",
+    "sqlalchemy>=2.0.35",
+    "alembic>=1.13.3",
+    "click>=8.1.7",
+    "python-dateutil>=2.9.0",
+    "structlog>=24.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.3",
+    "pytest-asyncio>=0.24.0",
+    "pytest-mock>=3.14.0",
+    "respx>=0.21.1",
+    "ruff>=0.7.0",
+    "mypy>=1.13.0",
+]
+
+[project.scripts]
+fitness-digest = "fitness_digest.__main__:cli"
+
+[project.urls]
+Homepage = "https://github.com/radin/fitness-digest"
+Repository = "https://github.com/radin/fitness-digest"
+Issues = "https://github.com/radin/fitness-digest/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fitness_digest"]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=8.3.3",
+    "pytest-asyncio>=0.24.0",
+    "pytest-mock>=3.14.0",
+    "respx>=0.21.1",
+    "ruff>=0.7.0",
+    "mypy>=1.13.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "N",   # pep8-naming
+    "SIM", # flake8-simplify
+]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+# dateutil stubs ship as a separate types-python-dateutil package not listed in
+# core deps; suppressing here to avoid forcing an extra dev-only install.
+module = "dateutil.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+# Per-model pricing in USD per 1M tokens.
+# Used by the cost tracker to enforce COST_CAP_USD. Keep in sync with Anthropic's
+# published pricing. Values here are configuration, not source code constants.
+[tool.fitness-digest.model_pricing."claude-haiku-4-5-20251001"]
+input_per_million = 1.00
+output_per_million = 5.00
+
+[tool.fitness-digest.model_pricing."claude-sonnet-4-6"]
+input_per_million = 3.00
+output_per_million = 15.00
+
+[tool.fitness-digest.model_pricing."claude-opus-4-7"]
+input_per_million = 15.00
+output_per_million = 75.00
+
+# Source registry. The pipeline reads this to know which feeds exist.
+# Adding a new source = add an entry here + implement the source class.
+[tool.fitness-digest.sources.stronger_by_science]
+display_name = "Stronger by Science"
+feed_url = "https://www.strongerbyscience.com/feed/"
+env_toggle = "SOURCE_STRONGER_BY_SCIENCE_ENABLED"
+
+[tool.fitness-digest.sources.barbell_medicine]
+display_name = "Barbell Medicine"
+feed_url = "https://www.barbellmedicine.com/blog/feed/"
+env_toggle = "SOURCE_BARBELL_MEDICINE_ENABLED"
+
+[tool.fitness-digest.sources.runners_world]
+display_name = "Runner's World"
+feed_url = "https://www.runnersworld.com/rss/all.xml/"
+env_toggle = "SOURCE_RUNNERS_WORLD_ENABLED"
+url_exclude_patterns = ["/gear/"]
+
+[tool.fitness-digest.sources.precision_nutrition]
+display_name = "Precision Nutrition"
+feed_url = "https://www.precisionnutrition.com/feed"
+env_toggle = "SOURCE_PRECISION_NUTRITION_ENABLED"
+
+[tool.fitness-digest.sources.harvard_health]
+display_name = "Harvard Health Blog"
+feed_url = "https://www.health.harvard.edu/blog"
+env_toggle = "SOURCE_HARVARD_HEALTH_ENABLED"
